@@ -1,3 +1,4 @@
+import { tokenMemory, getSessionIdentity } from "../security/browser";
 import { create } from "zustand";
 import { authAPI } from "../services/api.service";
 import { setToken as saveToken, removeToken } from "../config/api";
@@ -31,21 +32,23 @@ interface AuthStore {
 
 // --- Store ---
 export const useAuthStore = create<AuthStore>((set) => ({
-  token: localStorage.getItem("token") || null,
+  token: tokenMemory.getItem("token") || null,
   user: null,
   isLoading: true,
   setIsLoading: (isLoading: boolean) => set({ isLoading }),
   isInitialized: false,
-  isAuthenticated: !!localStorage.getItem("token"),
+  isAuthenticated: !!tokenMemory.getItem("token"),
   logout: () => {
     set({ token: null, user: null, isAuthenticated: false });
     removeToken();
   },
 
   getProfile: async () => {
+    const identity = getSessionIdentity();
     set({ isLoading: true });
     try {
       const response = await authAPI.getProfile();
+      if (identity !== getSessionIdentity()) return { success: false, message: "Account changed" } as any;
       const user = response.data.data as User;
       set({
         user: user,
@@ -68,6 +71,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
         message: response.data.message,
       };
     } catch (error: any) {
+      if (identity !== getSessionIdentity()) return { success: false, message: "Account changed" } as any;
       set({
         isLoading: false,
       });
@@ -104,7 +108,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
   },
 
   initializeAuth: () => {
-    const token = localStorage.getItem("token");
+    const token = tokenMemory.getItem("token");
     set({
       token,
       isAuthenticated: !!token,
@@ -112,3 +116,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
     });
   },
 }));
+
+window.addEventListener('session-token', ((event: CustomEvent<string | null>) => {
+  useAuthStore.setState(event.detail ? { token: event.detail } : { token: null, user: null, isLoading: false, isAuthenticated: false });
+}) as EventListener);

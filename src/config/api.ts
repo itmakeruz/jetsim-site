@@ -1,3 +1,5 @@
+import { secureHttp } from "../security/browser";
+import { tokenMemory } from "../security/browser";
 import axios from "axios";
 
 const instance = axios.create({
@@ -5,8 +7,10 @@ const instance = axios.create({
 });
 
 // Request interceptor - token va language qo'shish
+secureHttp(instance);
+
 instance.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  const token = tokenMemory.getItem("token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -29,9 +33,9 @@ instance.interceptors.request.use((config) => {
 instance.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !/\/auth\/(login|confirm-email|send-otp|forgot-password)(?:[/?]|$)/.test(error.config?.url || "")) {
       // Token soxta yoki muddati o'tgan - faqat tozalash, redirect yo'q
-      localStorage.removeItem("token");
+      tokenMemory.removeItem("token");
       // Store'ni reset qilish uchun event dispatch qilamiz
       window.dispatchEvent(new Event("unauthorized"));
     }
@@ -42,11 +46,11 @@ instance.interceptors.response.use(
 export const tokenName = "token";
 
 export const setToken = (token: string) => {
-  localStorage.setItem(tokenName, token);
+  tokenMemory.setItem(tokenName, token);
 };
 
 export const removeToken = () => {
-  localStorage.removeItem(tokenName);
+  tokenMemory.removeItem(tokenName);
 };
 
 export default instance;

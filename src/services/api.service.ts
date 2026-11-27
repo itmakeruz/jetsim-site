@@ -71,7 +71,6 @@ export const cartAPI = {
   removeItemFromBasket: (data: { item_id: string }) =>
     axios.post("/order/remove-item-from-basket", data),
 
-  postESIM: () => axios.post("/order/esim"),
   getStaticOrders: () => axios.get("/order/static"),
   getMyesims: () => axios.get("/sims/static"),
 };
