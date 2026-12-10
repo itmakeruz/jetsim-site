@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /profile
+Disallow: /cart
+Disallow: /payment
+Disallow: /myesim
+Disallow: /login
+Disallow: /verify
+Sitemap: https://jetsim.ru/sitemap.xml

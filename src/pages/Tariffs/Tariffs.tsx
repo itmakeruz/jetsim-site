@@ -10,9 +10,11 @@ import { useTariffStore } from "@/store/tariffStore";
 import { useEffect } from "react";
 import Empty from "@/pages/Empty/Empty";
 
-function Tariffs() {
+/** idOverride — когда страница открыта по SEO-адресу страны (/ru/esim-…), а не по /tariffs/:id. */
+function Tariffs({ idOverride }: { idOverride?: string } = {}) {
   const { i18n, t } = useTranslation();
-  const { id } = useParams<{ id: string }>();
+  const params = useParams<{ id: string }>();
+  const id = idOverride ?? params.id;
   const [searchParams] = useSearchParams();
   const typeParam = searchParams.get("type");
   const { selectedTariff, setSelectedTariff } = useTariffStore();

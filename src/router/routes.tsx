@@ -25,6 +25,7 @@ const Tariffs = lazy(() => import("../pages/Tariffs/Tariffs"));
 const Login = lazy(() => import("../pages/Login/Login"));
 const Verification = lazy(() => import("../pages/Verification/Verification"));
 const Error404 = lazy(() => import("../pages/404/Error404"));
+const CountrySeoPage = lazy(() => import("../pages/CountrySeo/CountrySeoPage"));
 
 export const appRoutes = [
   {
@@ -174,6 +175,21 @@ export const appRoutes = [
         element: (
           <Suspense fallback={<Loader />}>
             <Verification />
+          </Suspense>
+        ),
+      },
+    ],
+  },
+  {
+    // Страницы стран для поиска: /ru/esim-thailand. Страница сама проверяет язык и вид адреса и иначе показывает 404
+    path: "/",
+    element: <MainLayout />,
+    children: [
+      {
+        path: ":lang/:page",
+        element: (
+          <Suspense fallback={<Loader />}>
+            <CountrySeoPage />
           </Suspense>
         ),
       },

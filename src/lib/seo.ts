@@ -1,0 +1,130 @@
+/**
+ * SEO страниц стран: адреса вида /ru/esim-thailand, тексты и разметка.
+ * Файл без зависимостей от приложения и только со стираемым синтаксисом TypeScript: его же
+ * использует скрипт сборки scripts/prerender.mjs (Node 22+), чтобы статические страницы и React совпадали.
+ */
+export type Lang = "ru" | "en";
+export const LANGS: Lang[] = ["ru", "en"];
+
+export interface SeoRegion {
+  id: number;
+  name: string;
+  iso_code?: string | null;
+  min_price?: number | null;
+}
+
+export const slugify = (name: string): string =>
+  name
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/['’`.]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+/** Адреса строим по английскому названию. При совпадении второй получает код страны (или id). Порядок — по id, поэтому адреса стабильны. */
+export function buildSlugMap(regionsEn: SeoRegion[]): Map<number, string> {
+  const used = new Set<string>();
+  const map = new Map<number, string>();
+  for (const r of [...regionsEn].sort((a, b) => a.id - b.id)) {
+    let slug = slugify(r.name);
+    if (!slug) continue;
+    if (used.has(slug)) slug = `${slug}-${(r.iso_code || String(r.id)).toLowerCase()}`;
+    used.add(slug);
+    map.set(r.id, slug);
+  }
+  return map;
+}
+
+export const countryPath = (lang: Lang, slug: string) => `/${lang}/esim-${slug}`;
+
+const fmt = (n: number) => n.toLocaleString("ru-RU").replace(/[\u00a0\u202f]/g, " ");
+
+export interface FaqItem { q: string; a: string }
+
+export function countryTexts(lang: Lang, name: string, minPrice?: number | null) {
+  const from = minPrice && minPrice > 0 ? minPrice : null;
+  if (lang === "en") {
+    return {
+      title: `eSIM ${name} — buy a travel eSIM online | JetSim`,
+      description: `Buy an eSIM for ${name} online${from ? ` from ${fmt(from)} ₽` : ""}. Activate in 2 minutes, no roaming fees, pick the data and days you need. 24/7 support.`,
+      h1: `eSIM for ${name}`,
+      intro: `A JetSim eSIM gives you mobile internet in ${name} without roaming charges and without a physical SIM card. Choose a data plan, pay online and get the QR code by email within minutes.`,
+      plansTitle: `Data plans for ${name}`,
+      howTitle: "How to get connected",
+      how: ["Choose a plan and pay online.", "Get the QR code by email and in your account.", "Scan it in your phone settings and turn on data roaming when you arrive."],
+      faqTitle: "Frequently asked questions",
+      faq: [
+        { q: `Does an eSIM work in ${name}?`, a: `Yes. Install the JetSim eSIM before the trip and turn on data roaming for it when you arrive in ${name}. Your phone must support eSIM.` },
+        { q: "How fast can I get the eSIM?", a: "The QR code arrives by email within minutes after payment and is always available in your JetSim account." },
+        { q: "Can I keep my main number?", a: "Yes. The eSIM is a separate data line, so your regular SIM stays active for calls and messages." },
+        { q: "What if I need more data?", a: "Buy another plan in your account at any time." },
+      ] as FaqItem[],
+      from: "from",
+      gb: "GB",
+      days: "days",
+      breadcrumbHome: "Home",
+    };
+  }
+  return {
+    title: `eSIM ${name} — купить eSIM для путешествий | JetSim`,
+    description: `Купить eSIM ${name} онлайн${from ? ` от ${fmt(from)} ₽` : ""}. Активация за 2 минуты, без роуминга, выберите нужный объём ГБ и срок. Поддержка 24/7.`,
+    h1: `eSIM ${name}`,
+    intro: `eSIM JetSim — мобильный интернет в поездке: ${name} без роуминговых сборов и без физической SIM-карты. Выберите пакет, оплатите онлайн и получите QR-код на почту за несколько минут.`,
+    plansTitle: `Тарифы eSIM: ${name}`,
+    howTitle: "Как подключиться",
+    how: ["Выберите тариф и оплатите онлайн.", "Получите QR-код на почту и в личном кабинете.", "Отсканируйте его в настройках телефона и включите передачу данных в роуминге на месте."],
+    faqTitle: "Частые вопросы",
+    faq: [
+      { q: `Работает ли eSIM: ${name}?`, a: `Да. Установите eSIM JetSim до поездки и включите для неё передачу данных в роуминге, когда прилетите. Телефон должен поддерживать eSIM.` },
+      { q: "Как быстро я получу eSIM?", a: "QR-код приходит на почту через несколько минут после оплаты и всегда доступен в личном кабинете JetSim." },
+      { q: "Сохранится ли мой основной номер?", a: "Да. eSIM — отдельная линия для интернета, обычная SIM остаётся для звонков и сообщений." },
+      { q: "Что делать, если не хватило трафика?", a: "Докупите новый пакет в личном кабинете в любой момент." },
+    ] as FaqItem[],
+    from: "от",
+    gb: "ГБ",
+    days: "дн.",
+    breadcrumbHome: "Главная",
+  };
+}
+
+export interface CountryPlan { gb: number; days: number; price: number }
+
+/** Мета, ссылки на языковые версии и JSON-LD для страницы страны. */
+export function buildCountrySeo(origin: string, lang: Lang, slug: string, name: string, minPrice: number | null | undefined, plans: CountryPlan[] = []) {
+  const t = countryTexts(lang, name, minPrice);
+  const url = origin + countryPath(lang, slug);
+  const alternates = [
+    ...LANGS.map((l) => ({ hreflang: l, href: origin + countryPath(l, slug) })),
+    { hreflang: "x-default", href: origin + countryPath("ru", slug) },
+  ];
+  const prices = plans.map((p) => p.price).filter((p) => p > 0);
+  const low = prices.length ? Math.min(...prices) : minPrice && minPrice > 0 ? minPrice : null;
+  const jsonLd: unknown[] = [
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: t.breadcrumbHome, item: origin + "/" },
+        { "@type": "ListItem", position: 2, name: t.h1, item: url },
+      ],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: t.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    },
+  ];
+  if (low) {
+    jsonLd.push({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: t.h1,
+      description: t.description,
+      brand: { "@type": "Brand", name: "JetSim" },
+      offers: { "@type": "AggregateOffer", priceCurrency: "RUB", lowPrice: low, offerCount: Math.max(plans.length, 1), availability: "https://schema.org/InStock", url },
+    });
+  }
+  return { ...t, url, canonical: url, alternates, jsonLd };
+}

@@ -1,0 +1,109 @@
+// Статические SEO-страницы стран: dist/<lang>/esim-<slug>/index.html + sitemap.xml.
+// Запускается после vite build. Каждая страница — копия dist/index.html с нужными title/description/canonical/hreflang/JSON-LD
+// и текстом внутри #root (React при загрузке заменяет его живой страницей). Источник данных — публичный API сайта.
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const dist = join(root, "dist");
+const origin = (process.env.SITE_ORIGIN || "https://jetsim.ru").replace(/\/+$/, "");
+const api = (process.env.VITE_API_URL || process.env.PRERENDER_API_URL || "https://api.jetsim.ru").replace(/\/+$/, "");
+
+let seo;
+try {
+  seo = await import("../src/lib/seo.ts");
+} catch (e) {
+  console.warn(`[prerender] нужен Node 22.18+ (поддержка .ts без флагов): ${e.message}. SEO-страницы не созданы.`);
+  process.exit(0);
+}
+const { LANGS, buildSlugMap, buildCountrySeo, countryPath } = seo;
+
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const get = async (path, lang) => {
+  const res = await fetch(api + path, { headers: { lang }, signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  return res.json();
+};
+
+async function pool(items, size, fn) {
+  const out = [];
+  let i = 0;
+  await Promise.all(Array.from({ length: size }, async () => {
+    while (i < items.length) { const n = i++; out[n] = await fn(items[n]); }
+  }));
+  return out;
+}
+
+const template = await readFile(join(dist, "index.html"), "utf8");
+
+let regionsByLang;
+try {
+  regionsByLang = Object.fromEntries(await Promise.all(LANGS.map(async (l) => [l, (await get("/region?size=5000", l)).data ?? []])));
+} catch (e) {
+  console.warn(`[prerender] не удалось получить список стран: ${e.message}. SEO-страницы не созданы.`);
+  process.exit(0);
+}
+const slugs = buildSlugMap(regionsByLang.en);
+
+function page(lang, region, plans) {
+  const slug = slugs.get(region.id);
+  const s = buildCountrySeo(origin, lang, slug, region.name, region.min_price, plans);
+  let html = template;
+  html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(s.title)}</title>`);
+  html = html.replace(/<meta\s+name="title"[\s\S]*?\/>/, `<meta name="title" content="${esc(s.title)}" />`);
+  html = html.replace(/<meta\s+name="description"[\s\S]*?\/>/, `<meta name="description" content="${esc(s.description)}" />`);
+  html = html.replace(/<meta\s+property="og:url"[\s\S]*?\/>/, `<meta property="og:url" content="${esc(s.canonical)}" />`);
+  html = html.replace(/<meta\s+property="og:title"[\s\S]*?\/>/, `<meta property="og:title" content="${esc(s.title)}" />`);
+  html = html.replace(/<meta\s+property="og:description"[\s\S]*?\/>/, `<meta property="og:description" content="${esc(s.description)}" />`);
+  html = html.replace(/<link\s+rel="canonical"[^>]*\/?>/, `<link rel="canonical" href="${esc(s.canonical)}" />`);
+  html = html.replace(/\s*<link\s+rel="alternate"\s+hreflang[^>]*\/?>/g, "");
+  const head =
+    s.alternates.map((a) => `    <link rel="alternate" hreflang="${a.hreflang}" href="${esc(a.href)}" />`).join("\n") +
+    "\n" + s.jsonLd.map((j) => `    <script type="application/ld+json" data-seo="page">${JSON.stringify(j).replace(/</g, "\\u003c")}</script>`).join("\n");
+  html = html.replace("</head>", `${head}\n  </head>`);
+  html = html.replace(/<html lang="[^"]*"/, `<html lang="${lang}"`);
+  const unlimited = lang === "en" ? "∞ Unlimited" : "∞ Безлимит";
+  const list = plans.map((p) => `<li>${p.gb >= 999 ? unlimited : `${p.gb} ${s.gb}`} · ${p.days} ${s.days} — ${p.price} ₽</li>`).join("");
+  const body = `<main style="max-width:860px;margin:0 auto;padding:24px;font-family:Arial,sans-serif">
+<h1>${esc(s.h1)}</h1><p>${esc(s.intro)}</p>
+${list ? `<h2>${esc(s.plansTitle)}</h2><ul>${list}</ul>` : ""}
+<h2>${esc(s.howTitle)}</h2><ol>${s.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>
+<h2>${esc(s.faqTitle)}</h2>${s.faq.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("")}
+<p><a href="/">${esc(s.breadcrumbHome)}</a></p></main>`;
+  html = html.replace(/<div id="root">\s*<\/div>/, `<div id="root">${body}</div>`);
+  return { html, path: countryPath(lang, slug) };
+}
+
+async function plansFor(id, lang) {
+  try {
+    const t = (await get(`/region-group/plans/id?ids=${id}`, lang)).data?.tariffs ?? {};
+    return [...(t.local ?? [])]
+      .filter((x) => x.quantity_internet > 0)
+      .map((x) => ({ gb: x.quantity_internet, days: x.validity_period, price: x.price_sell }))
+      .sort((a, b) => a.gb - b.gb || a.price - b.price)
+      .slice(0, 12);
+  } catch {
+    return [];
+  }
+}
+
+const jobs = LANGS.flatMap((lang) => regionsByLang[lang].filter((r) => slugs.has(r.id)).map((region) => ({ lang, region })));
+let written = 0;
+await pool(jobs, 6, async ({ lang, region }) => {
+  const { html, path } = page(lang, region, await plansFor(region.id, lang));
+  const file = join(dist, path, "index.html");
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, html);
+  written++;
+});
+
+// sitemap.xml: главная, основные страницы и все страны на двух языках со ссылками на языковые версии
+const staticPages = ["/", "/how", "/faq", "/about"];
+const urls = [
+  ...staticPages.map((p) => `<url><loc>${origin}${p}</loc></url>`),
+  ...[...slugs.values()].flatMap((slug) =>
+    LANGS.map((lang) => `<url><loc>${origin}${countryPath(lang, slug)}</loc>${LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${origin}${countryPath(l, slug)}"/>`).join("")}<xhtml:link rel="alternate" hreflang="x-default" href="${origin}${countryPath("ru", slug)}"/></url>`)),
+];
+await writeFile(join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`);
+console.log(`[prerender] страниц стран: ${written}, sitemap.xml: ${urls.length} адресов`);

@@ -5,6 +5,8 @@ import { getAllRegions } from "@/hooks/queries";
 import { useQuery } from "@tanstack/react-query";
 import type { Region } from "@/types/api";
 import { filterByUniversalSearch } from "@/lib/searchUtils";
+import { useRegionSlugs } from "@/hooks/useRegionSlugs";
+import { countryPath } from "@/lib/seo";
 import SelectedRegionChip from "./HomeSearch/SelectedRegionChip";
 import SearchInput from "./HomeSearch/SearchInput";
 import RegionDropdown from "./HomeSearch/RegionDropdown";
@@ -19,6 +21,7 @@ function HomeSearch() {
   const searchRef = useRef<HTMLDivElement>(null);
   const { i18n } = useTranslation();
   const navigate = useNavigate();
+  const slugs = useRegionSlugs();
 
   // Regionlarni API dan olish (barcha regionlar, qidiruv client-side searchUtils orqali)
   const { data: allRegionsData, isLoading: isLoadingAll } = useQuery({
@@ -92,7 +95,9 @@ function HomeSearch() {
     e.preventDefault();
     if (selectedRegions.length > 0) {
       const ids = selectedRegions.map((r) => r.id).join("-");
-      navigate(`/tariffs/ids=${ids}`);
+      const slug = selectedRegions.length === 1 ? slugs.data?.get(selectedRegions[0].id) : undefined;
+      // Одна страна — адрес для поиска (/ru/esim-thailand), несколько — обычная страница тарифов
+      navigate(slug ? countryPath(i18n.language === "en" ? "en" : "ru", slug) : `/tariffs/ids=${ids}`);
     }
   };
 

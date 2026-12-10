@@ -6,6 +6,7 @@ import HomeHero from "./components/HomeHero";
 import HomeSearch from "./components/HomeSearch";
 import HomeCategories from "./components/HomeCategories";
 import HomeSimCards from "./components/HomeSimCards";
+import CountryLinks from "./components/CountryLinks";
 
 const Home: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -57,6 +58,7 @@ const Home: React.FC = () => {
           </div>
         </div>
       </div>
+      <CountryLinks />
     </div>
   );
 };
