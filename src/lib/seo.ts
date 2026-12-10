@@ -37,7 +37,8 @@ export function buildSlugMap(regionsEn: SeoRegion[]): Map<number, string> {
   return map;
 }
 
-export const countryPath = (lang: Lang, slug: string) => `/${lang}/esim-${slug}`;
+/** Адрес со слешем на конце: именно так отдаёт каталог nginx (адрес без слеша перенаправляет на него), поэтому canonical, sitemap и ссылки совпадают. */
+export const countryPath = (lang: Lang, slug: string) => `/${lang}/esim-${slug}/`;
 
 const fmt = (n: number) => n.toLocaleString("ru-RU").replace(/[\u00a0\u202f]/g, " ");
 

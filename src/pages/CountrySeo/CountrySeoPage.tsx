@@ -6,11 +6,10 @@ import Loader from "@/components/Loader";
 import { useRegionSlugs } from "@/hooks/useRegionSlugs";
 import { useSeoMeta } from "@/hooks/useSeoMeta";
 import { getAllRegions } from "@/hooks/queries";
+import { SITE_ORIGIN } from "@/lib/siteOrigin";
 import { buildCountrySeo, countryPath, type Lang } from "@/lib/seo";
 import Error404 from "@/pages/404/Error404";
 import Tariffs from "@/pages/Tariffs/Tariffs";
-
-const ORIGIN = (import.meta.env.VITE_SITE_ORIGIN as string | undefined) || "https://jetsim.ru";
 
 /** Страница страны для поиска: /ru/esim-thailand. Тарифы — те же, что на /tariffs/ids=…, плюс текст и вопросы-ответы. */
 export default function CountrySeoPage() {
@@ -32,7 +31,7 @@ export default function CountrySeoPage() {
   }, [slugs.data, regions.data, slug]);
 
   const seo = useMemo(
-    () => (valid && region ? buildCountrySeo(ORIGIN, lang as Lang, slug, region.name, (region as { min_price?: number }).min_price) : null),
+    () => (valid && region ? buildCountrySeo(SITE_ORIGIN, lang as Lang, slug, region.name, (region as { min_price?: number }).min_price) : null),
     [valid, region, lang, slug]
   );
   useSeoMeta(seo);

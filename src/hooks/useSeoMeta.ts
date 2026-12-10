@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
 interface SeoMeta {
-  title: string;
-  description: string;
+  title?: string;
+  description?: string;
   canonical: string;
   alternates?: { hreflang: string; href: string }[];
   jsonLd?: unknown[];
@@ -35,10 +35,14 @@ export function useSeoMeta(seo: SeoMeta | null) {
       el.setAttribute(attr, value);
     };
 
-    document.title = seo.title;
-    setAttr(meta("name", "description"), "content", seo.description);
-    setAttr(meta("property", "og:title"), "content", seo.title);
-    setAttr(meta("property", "og:description"), "content", seo.description);
+    if (seo.title) {
+      document.title = seo.title;
+      setAttr(meta("property", "og:title"), "content", seo.title);
+    }
+    if (seo.description) {
+      setAttr(meta("name", "description"), "content", seo.description);
+      setAttr(meta("property", "og:description"), "content", seo.description);
+    }
     setAttr(meta("property", "og:url"), "content", seo.canonical);
     setAttr(
       ensure('link[rel="canonical"]', () => {
@@ -51,7 +55,7 @@ export function useSeoMeta(seo: SeoMeta | null) {
     );
 
     // Языковые версии страницы: прежние (для главной) убираем и возвращаем при уходе
-    const oldAlternates = [...document.head.querySelectorAll('link[rel="alternate"][hreflang]')];
+    const oldAlternates = seo.alternates ? [...document.head.querySelectorAll('link[rel="alternate"][hreflang]')] : [];
     oldAlternates.forEach((l) => l.remove());
     const added = (seo.alternates ?? []).map((a) => {
       const l = document.createElement("link");
@@ -62,20 +66,23 @@ export function useSeoMeta(seo: SeoMeta | null) {
       return l;
     });
 
-    const ld = document.createElement("script");
-    ld.type = "application/ld+json";
-    ld.dataset.seo = "page";
-    ld.text = JSON.stringify(seo.jsonLd ?? []);
-    // Статическая страница от сборки уже содержит свою разметку: заменяем её, чтобы не было дублей
-    document.head.querySelectorAll('script[type="application/ld+json"][data-seo]').forEach((s) => s.remove());
-    document.head.appendChild(ld);
+    let ld: HTMLScriptElement | null = null;
+    if (seo.jsonLd) {
+      ld = document.createElement("script");
+      ld.type = "application/ld+json";
+      ld.dataset.seo = "page";
+      ld.text = JSON.stringify(seo.jsonLd);
+      // Статическая страница от сборки уже содержит свою разметку: заменяем её, чтобы не было дублей
+      document.head.querySelectorAll('script[type="application/ld+json"][data-seo]').forEach((s) => s.remove());
+      document.head.appendChild(ld);
+    }
 
     return () => {
-      document.title = prevTitle;
+      if (seo.title) document.title = prevTitle;
       touched.reverse().forEach(({ el, attr, prev }) => (prev === null ? el.removeAttribute(attr) : el.setAttribute(attr, prev)));
       added.forEach((l) => l.remove());
       oldAlternates.forEach((l) => document.head.appendChild(l));
-      ld.remove();
+      ld?.remove();
     };
   }, [seo]);
 }

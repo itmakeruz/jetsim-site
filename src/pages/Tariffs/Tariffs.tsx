@@ -9,6 +9,10 @@ import { useTranslation } from "react-i18next";
 import { useTariffStore } from "@/store/tariffStore";
 import { useEffect } from "react";
 import Empty from "@/pages/Empty/Empty";
+import { useRegionSlugs } from "@/hooks/useRegionSlugs";
+import { useSeoMeta } from "@/hooks/useSeoMeta";
+import { countryPath } from "@/lib/seo";
+import { SITE_ORIGIN } from "@/lib/siteOrigin";
 
 /** idOverride — когда страница открыта по SEO-адресу страны (/ru/esim-…), а не по /tariffs/:id. */
 function Tariffs({ idOverride }: { idOverride?: string } = {}) {
@@ -32,6 +36,12 @@ function Tariffs({ idOverride }: { idOverride?: string } = {}) {
     },
     enabled: !!id,
   });
+
+  // Старый адрес /tariffs/… не должен считаться дублем: если тарифы одной страны, canonical ведёт на её страницу (/ru/esim-…/)
+  const slugs = useRegionSlugs();
+  const singleRegionId = !idOverride && data?.data?.regions?.length === 1 ? data.data.regions[0].id : undefined;
+  const countrySlug = singleRegionId !== undefined ? slugs.data?.get(singleRegionId) : undefined;
+  useSeoMeta(countrySlug ? { canonical: SITE_ORIGIN + countryPath(i18n.language === "en" ? "en" : "ru", countrySlug) } : null);
 
   useEffect(() => {
     return () => {
