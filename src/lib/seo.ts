@@ -40,6 +40,39 @@ export function buildSlugMap(regionsEn: SeoRegion[]): Map<number, string> {
 /** Адрес со слешем на конце: именно так отдаёт каталог nginx (адрес без слеша перенаправляет на него), поэтому canonical, sitemap и ссылки совпадают. */
 export const countryPath = (lang: Lang, slug: string) => `/${lang}/esim-${slug}/`;
 
+export const destinationsPath = (lang: Lang) => `/${lang}/destinations/`;
+
+export function destinationsTexts(lang: Lang) {
+  if (lang === "en") {
+    return {
+      title: "eSIM destinations: countries and regions | JetSim",
+      description: "Choose a destination for your travel eSIM: data plans for countries and regions, activation in 2 minutes, no roaming fees.",
+      h1: "Choose a destination",
+      sub: "Data plans for countries and regions: simple and secure internet around the world.",
+      searchPh: "Search destination",
+      countries: "Countries",
+      regions: "Regions",
+      empty: "Nothing found",
+      from: "from",
+      breadcrumbHome: "Home",
+      breadcrumbSelf: "Destinations",
+    };
+  }
+  return {
+    title: "Направления eSIM: страны и регионы | JetSim",
+    description: "Выберите направление для eSIM: пакеты данных для стран и регионов, активация за 2 минуты, без роуминга.",
+    h1: "Выберите направление",
+    sub: "Пакеты данных для стран и регионов: простой и безопасный интернет по всему миру.",
+    searchPh: "Искать направление",
+    countries: "Страны",
+    regions: "Регионы",
+    empty: "Ничего не найдено",
+    from: "от",
+    breadcrumbHome: "Главная",
+    breadcrumbSelf: "Направления",
+  };
+}
+
 const fmt = (n: number) => n.toLocaleString("ru-RU").replace(/[\u00a0\u202f]/g, " ");
 
 /** Цены сайта — в рублях. */

@@ -8,16 +8,18 @@ import { useSeoMeta } from "@/hooks/useSeoMeta";
 import { getAllRegions, tariffsByRegionIdsQuery } from "@/hooks/queries";
 import { COUNTRY_PAGE_SECTIONS } from "@/lib/features";
 import { SITE_ORIGIN } from "@/lib/siteOrigin";
-import { buildCountrySeo, countryPath, money, type CountryPlan, type Lang } from "@/lib/seo";
+import { buildCountrySeo, countryPath, destinationsPath, destinationsTexts, money, type CountryPlan, type Lang } from "@/lib/seo";
 import Error404 from "@/pages/404/Error404";
 import { matchInstallNotices } from "@/pages/Tariffs/components/SingleRegionHead";
-import CountryHero from "./CountryHero";
+import CountryVisual from "./CountryVisual";
+import { countryContent } from "./countryContent";
+import DestinationsPage from "./DestinationsPage";
 import { CountryExtras, MorePackages } from "./CountryExtras";
 import { pickerCopy } from "./copy";
 import PlanPicker from "./PlanPicker";
 
 /** Страница страны для поиска: /ru/esim-thailand/. Шапка с фоном страны, тарифы этой страны, как подключиться и вопросы-ответы. */
-export default function CountrySeoPage() {
+function CountryPage() {
   const { lang, page } = useParams<{ lang: string; page: string }>();
   const valid = (lang === "ru" || lang === "en") && /^esim-.+/.test(page ?? "");
   const slug = valid ? page!.slice(5) : "";
@@ -62,38 +64,62 @@ export default function CountrySeoPage() {
   const copy = pickerCopy(lang as Lang, region.name);
   const cover = (region as { cover_image?: string | null }).cover_image;
 
+  const dt = destinationsTexts(lang as Lang);
+  const content = countryContent(lang as string, slug, region.name);
+
   return (
     <>
-      <div className="container pt-6">
-        <CountryHero
-          name={region.name}
-          title={seo.h1}
-          intro={seo.intro}
-          flag={region.image}
-          cover={cover}
-          priceText={low ? `${seo.fromLabel} ${money(lang as Lang, low)}` : null}
-          badges={[...seo.badges, ...(local.some((x) => x.is_5g) ? [seo.networkLabel] : [])]}
-        />
+      <div className="container pt-5">
+        <nav aria-label="breadcrumb" className="text-[14px] text-[#4F7096]">
+          <Link to="/" className="hover:underline">{seo.breadcrumbHome}</Link> › <Link to={destinationsPath(lang as Lang)} className="hover:underline">{dt.breadcrumbSelf}</Link> › <span className="text-[#0D141C]">{region.name}</span>
+        </nav>
+
+        <div className="mt-4 grid items-start gap-6 lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-8">
+          <CountryVisual
+            name={region.name}
+            flag={region.image}
+            cover={cover}
+            priceText={low ? `${seo.fromLabel} ${money(lang as Lang, low)}` : null}
+            has5g={local.some((x) => x.is_5g)}
+            tiles={{ network: local.some((x) => x.is_5g) ? "4G / 5G" : "4G", activation: seo.badges[0], price: seo.badges[1], support: seo.badges[2] }}
+          />
+          <div className="flex min-w-0 flex-col gap-5">
+            <header>
+              <h1 className="text-[30px] font-extrabold leading-tight tracking-tight text-[#0D141C] md:text-[40px]">{seo.h1}</h1>
+              <p className="mt-2 max-w-[680px] text-[16px] leading-relaxed text-[#4F7096]">{seo.intro}</p>
+            </header>
+            {notices.length > 0 && (
+              <div role="note" className="rounded-[12px] border border-[#F0B429] bg-[#FFF8E6] p-4">
+                <h3 className="text-base font-semibold text-[#8A5A00]">{t("install_notice.title")}</h3>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {notices.map((n) => <li key={n} className="text-sm leading-snug text-[#5C3D00] md:text-base">{t(`install_notice.${n}`)}</li>)}
+                </ul>
+              </div>
+            )}
+            {tariffs.isLoading ? <Loader /> : local.length > 0 ? (
+              <PlanPicker key={region.id} tariffs={local} lang={lang as Lang} copy={copy} />
+            ) : (
+              <MorePackages regional={regional} global={global} regionId={region.id} lang={lang as Lang} copy={copy} empty />
+            )}
+          </div>
+        </div>
       </div>
 
-      <div className="container flex flex-col gap-10 py-8">
-        {notices.length > 0 && (
-          <div role="note" className="flex gap-3 rounded-[12px] border border-[#F0B429] bg-[#FFF8E6] p-4 md:p-5">
-            <div className="flex flex-col gap-1">
-              <h3 className="text-base font-semibold text-[#8A5A00] md:text-lg">{t("install_notice.title")}</h3>
-              <ul className="flex flex-col gap-1">
-                {notices.map((n) => <li key={n} className="text-sm leading-snug text-[#5C3D00] md:text-base">{t(`install_notice.${n}`)}</li>)}
-              </ul>
+      <div className="container flex flex-col gap-10 py-10">
+        {!tariffs.isLoading && local.length > 0 && <MorePackages regional={regional} global={global} regionId={region.id} lang={lang as Lang} copy={copy} empty={false} />}
+        <CountryExtras copy={copy} dataOnly={!local.some((x) => (x as { includes_minutes?: boolean; includes_sms?: boolean }).includes_minutes || (x as { includes_sms?: boolean }).includes_sms)} />
+        {content && (
+          <section>
+            <h2 className="text-[22px] font-bold text-[#0D141C]">{region.name}: {lang === "ru" ? "о поездке и интернете" : "travel and data"}</h2>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {content.map((c) => (
+                <article key={c.q} className="rounded-[14px] bg-white p-5 shadow-[0px_4px_8.4px_0px_#AAAFB361]">
+                  <h3 className="text-[17px] font-semibold text-[#0D141C]">{c.q}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#4F7096]">{c.a}</p>
+                </article>
+              ))}
             </div>
-          </div>
-        )}
-
-        {tariffs.isLoading ? <Loader /> : (
-          <>
-            {local.length > 0 && <PlanPicker key={region.id} tariffs={local} lang={lang as Lang} copy={copy} />}
-            <MorePackages regional={regional} global={global} regionId={region.id} lang={lang as Lang} copy={copy} empty={local.length === 0} />
-            <CountryExtras copy={copy} dataOnly={!local.some((x) => (x as { includes_minutes?: boolean; includes_sms?: boolean }).includes_minutes || (x as { includes_sms?: boolean }).includes_sms)} />
-          </>
+          </section>
         )}
       </div>
 
@@ -111,4 +137,11 @@ export default function CountrySeoPage() {
       </section>
     </>
   );
+}
+
+/** /:lang/destinations/ — все направления; /:lang/esim-<страна>/ — страница страны. */
+export default function SeoPage() {
+  const { lang, page } = useParams<{ lang: string; page: string }>();
+  if ((lang === "ru" || lang === "en") && page === "destinations") return <DestinationsPage lang={lang} />;
+  return <CountryPage />;
 }

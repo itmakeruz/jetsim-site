@@ -17,7 +17,8 @@ try {
   console.warn(`[prerender] нужен Node 22.18+ (поддержка .ts без флагов): ${e.message}. SEO-страницы не созданы.`);
   process.exit(0);
 }
-const { LANGS, buildSlugMap, buildCountrySeo, countryPath } = seo;
+const { LANGS, buildSlugMap, buildCountrySeo, countryPath, money, destinationsPath, destinationsTexts } = seo;
+const { countryContent } = await import("../src/pages/CountrySeo/countryContent.ts");
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const get = async (path, lang) => {
@@ -64,12 +65,13 @@ function page(lang, region, plans) {
   html = html.replace("</head>", `${head}\n  </head>`);
   html = html.replace(/<html lang="[^"]*"/, `<html lang="${lang}"`);
   const unlimited = lang === "en" ? "∞ Unlimited" : "∞ Безлимит";
-  const list = plans.map((p) => `<li>${p.gb >= 999 ? unlimited : `${p.gb} ${s.gb}`} · ${p.days} ${s.days} — ${p.price} ₽</li>`).join("");
+  const list = plans.map((p) => `<li>${p.gb >= 999 ? unlimited : `${p.gb} ${s.gb}`} · ${p.days} ${s.days} — ${money(lang, p.price)}</li>`).join("");
   const body = `<main style="max-width:860px;margin:0 auto;padding:24px;font-family:Arial,sans-serif">
 <h1>${esc(s.h1)}</h1><p>${esc(s.intro)}</p>
 ${list ? `<h2>${esc(s.plansTitle)}</h2><ul>${list}</ul>` : ""}
 <h2>${esc(s.howTitle)}</h2><ol>${s.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>
 <h2>${esc(s.faqTitle)}</h2>${s.faq.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("")}
+${(countryContent(lang, slug, region.name) || []).map((c) => `<h2>${esc(c.q)}</h2><p>${esc(c.a)}</p>`).join("")}
 <p><a href="/">${esc(s.breadcrumbHome)}</a></p></main>`;
   html = html.replace(/<div id="root">\s*<\/div>/, `<div id="root">${body}</div>`);
   return { html, path: countryPath(lang, slug) };
@@ -91,11 +93,13 @@ async function plansFor(id, lang) {
 const jobs = LANGS.flatMap((lang) => regionsByLang[lang].filter((r) => slugs.has(r.id)).map((region) => ({ lang, region })));
 let written = 0;
 const withPlans = new Set();
+const listed = Object.fromEntries(LANGS.map((l) => [l, []]));
 await pool(jobs, 6, async ({ lang, region }) => {
   const plans = await plansFor(region.id, lang);
   // Страница без тарифов страны — пустая; поисковикам её не отдаём (в приложении она всё равно открывается)
   if (!plans.length) return;
   withPlans.add(slugs.get(region.id));
+  listed[lang].push({ slug: slugs.get(region.id), name: region.name, price: Math.min(...plans.map((p) => p.price)) });
   const { html, path } = page(lang, region, plans);
   const file = join(dist, path, "index.html");
   await mkdir(dirname(file), { recursive: true });
@@ -103,10 +107,31 @@ await pool(jobs, 6, async ({ lang, region }) => {
   written++;
 });
 
+// Страницы «Направления»: список ссылок на страны с тарифами
+for (const lang of LANGS) {
+  const t = destinationsTexts(lang);
+  const url = origin + destinationsPath(lang);
+  let html = template;
+  html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(t.title)}</title>`);
+  html = html.replace(/<meta\s+name="title"[\s\S]*?\/>/, `<meta name="title" content="${esc(t.title)}" />`);
+  html = html.replace(/<meta\s+name="description"[\s\S]*?\/>/, `<meta name="description" content="${esc(t.description)}" />`);
+  html = html.replace(/<link\s+rel="canonical"[^>]*\/?>/, `<link rel="canonical" href="${esc(url)}" />`);
+  html = html.replace(/\s*<link\s+rel="alternate"\s+hreflang[^>]*\/?>/g, "");
+  html = html.replace("</head>", `${LANGS.map((l) => `    <link rel="alternate" hreflang="${l}" href="${esc(origin + destinationsPath(l))}" />`).join("\n")}\n    <link rel="alternate" hreflang="x-default" href="${esc(origin + destinationsPath("ru"))}" />\n  </head>`);
+  html = html.replace(/<html lang="[^"]*"/, `<html lang="${lang}"`);
+  const items = listed[lang].sort((a, b) => a.name.localeCompare(b.name, lang)).map((x) => `<li><a href="${countryPath(lang, x.slug)}">eSIM ${esc(x.name)} — ${t.from} ${money(lang, x.price)}</a></li>`).join("");
+  html = html.replace(/<div id="root">\s*<\/div>/, `<div id="root"><main style="max-width:860px;margin:0 auto;padding:24px;font-family:Arial,sans-serif"><h1>${esc(t.h1)}</h1><p>${esc(t.sub)}</p><ul>${items}</ul><p><a href="/">${esc(t.breadcrumbHome)}</a></p></main></div>`);
+  const file = join(dist, destinationsPath(lang), "index.html");
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, html);
+}
+
 // sitemap.xml: главная, основные страницы и все страны на двух языках со ссылками на языковые версии
 const staticPages = ["/", "/how", "/faq", "/about"];
+const destUrls = LANGS.map((lang) => `<url><loc>${origin}${destinationsPath(lang)}</loc>${LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${origin}${destinationsPath(l)}"/>`).join("")}<xhtml:link rel="alternate" hreflang="x-default" href="${origin}${destinationsPath("ru")}"/></url>`);
 const urls = [
   ...staticPages.map((p) => `<url><loc>${origin}${p}</loc></url>`),
+  ...destUrls,
   ...[...withPlans].flatMap((slug) =>
     LANGS.map((lang) => `<url><loc>${origin}${countryPath(lang, slug)}</loc>${LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${origin}${countryPath(l, slug)}"/>`).join("")}<xhtml:link rel="alternate" hreflang="x-default" href="${origin}${countryPath("ru", slug)}"/></url>`)),
 ];
