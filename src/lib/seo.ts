@@ -42,6 +42,10 @@ export const countryPath = (lang: Lang, slug: string) => `/${lang}/esim-${slug}/
 
 const fmt = (n: number) => n.toLocaleString("ru-RU").replace(/[\u00a0\u202f]/g, " ");
 
+/** Цены сайта — в рублях. */
+export const CURRENCY = { code: "RUB", symbol: "₽" } as const;
+export const money = (_lang: Lang, n: number) => `${fmt(n)} ${CURRENCY.symbol}`;
+
 export interface FaqItem { q: string; a: string }
 
 export function countryTexts(lang: Lang, name: string, minPrice?: number | null) {
@@ -65,6 +69,14 @@ export function countryTexts(lang: Lang, name: string, minPrice?: number | null)
       from: "from",
       gb: "GB",
       days: "days",
+      badges: ["Activation in 2 minutes", "No roaming fees", "24/7 support"],
+      fromLabel: "from",
+      networkLabel: "4G/5G",
+      emptyTitle: "No dedicated plans for this destination yet",
+      emptyText: "Check multi-country packages: they work here too.",
+      emptyCta: "View packages",
+      regionalTitle: "Regional plans",
+      globalTitle: "Global plans",
       breadcrumbHome: "Home",
     };
   }
@@ -86,6 +98,14 @@ export function countryTexts(lang: Lang, name: string, minPrice?: number | null)
     from: "от",
     gb: "ГБ",
     days: "дн.",
+    badges: ["Активация за 2 минуты", "Без роуминга", "Поддержка 24/7"],
+    fromLabel: "от",
+    networkLabel: "4G/5G",
+    emptyTitle: "Для этого направления пока нет отдельных тарифов",
+    emptyText: "Загляните в пакеты на несколько стран: они тоже работают здесь.",
+    emptyCta: "Смотреть пакеты",
+    regionalTitle: "Региональные тарифы",
+    globalTitle: "Глобальные тарифы",
     breadcrumbHome: "Главная",
   };
 }
@@ -94,14 +114,14 @@ export interface CountryPlan { gb: number; days: number; price: number }
 
 /** Мета, ссылки на языковые версии и JSON-LD для страницы страны. */
 export function buildCountrySeo(origin: string, lang: Lang, slug: string, name: string, minPrice: number | null | undefined, plans: CountryPlan[] = []) {
-  const t = countryTexts(lang, name, minPrice);
+  const prices = plans.map((p) => p.price).filter((p) => p > 0);
+  const low = prices.length ? Math.min(...prices) : minPrice && minPrice > 0 ? minPrice : null;
+  const t = countryTexts(lang, name, low);
   const url = origin + countryPath(lang, slug);
   const alternates = [
     ...LANGS.map((l) => ({ hreflang: l, href: origin + countryPath(l, slug) })),
     { hreflang: "x-default", href: origin + countryPath("ru", slug) },
   ];
-  const prices = plans.map((p) => p.price).filter((p) => p > 0);
-  const low = prices.length ? Math.min(...prices) : minPrice && minPrice > 0 ? minPrice : null;
   const jsonLd: unknown[] = [
     {
       "@context": "https://schema.org",
@@ -124,7 +144,7 @@ export function buildCountrySeo(origin: string, lang: Lang, slug: string, name: 
       name: t.h1,
       description: t.description,
       brand: { "@type": "Brand", name: "JetSim" },
-      offers: { "@type": "AggregateOffer", priceCurrency: "RUB", lowPrice: low, offerCount: Math.max(plans.length, 1), availability: "https://schema.org/InStock", url },
+      offers: { "@type": "AggregateOffer", priceCurrency: CURRENCY.code, lowPrice: low, offerCount: Math.max(plans.length, 1), availability: "https://schema.org/InStock", url },
     });
   }
   return { ...t, url, canonical: url, alternates, jsonLd };

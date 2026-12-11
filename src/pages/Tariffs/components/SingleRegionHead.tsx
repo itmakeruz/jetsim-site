@@ -25,7 +25,7 @@ const INSTALL_NOTICE_RULES: { notice: string; patterns: string[] }[] = [
  *    бы не сработало.
  * Поэтому сопоставляем по объединению обоих источников.
  */
-function matchInstallNotices(
+export function matchInstallNotices(
   regions: Region[] | undefined,
   tariffs: { local: Tariff[]; regional: Tariff[]; global: Tariff[] } | undefined
 ): string[] {

@@ -90,8 +90,13 @@ async function plansFor(id, lang) {
 
 const jobs = LANGS.flatMap((lang) => regionsByLang[lang].filter((r) => slugs.has(r.id)).map((region) => ({ lang, region })));
 let written = 0;
+const withPlans = new Set();
 await pool(jobs, 6, async ({ lang, region }) => {
-  const { html, path } = page(lang, region, await plansFor(region.id, lang));
+  const plans = await plansFor(region.id, lang);
+  // Страница без тарифов страны — пустая; поисковикам её не отдаём (в приложении она всё равно открывается)
+  if (!plans.length) return;
+  withPlans.add(slugs.get(region.id));
+  const { html, path } = page(lang, region, plans);
   const file = join(dist, path, "index.html");
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, html);
@@ -102,7 +107,7 @@ await pool(jobs, 6, async ({ lang, region }) => {
 const staticPages = ["/", "/how", "/faq", "/about"];
 const urls = [
   ...staticPages.map((p) => `<url><loc>${origin}${p}</loc></url>`),
-  ...[...slugs.values()].flatMap((slug) =>
+  ...[...withPlans].flatMap((slug) =>
     LANGS.map((lang) => `<url><loc>${origin}${countryPath(lang, slug)}</loc>${LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${origin}${countryPath(l, slug)}"/>`).join("")}<xhtml:link rel="alternate" hreflang="x-default" href="${origin}${countryPath("ru", slug)}"/></url>`)),
 ];
 await writeFile(join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`);
