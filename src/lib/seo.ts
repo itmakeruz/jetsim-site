@@ -37,6 +37,33 @@ export function buildSlugMap(regionsEn: SeoRegion[]): Map<number, string> {
   return map;
 }
 
+export interface SeoGroup {
+  id: number;
+  name: string;
+  regions?: unknown[] | null;
+}
+
+/**
+ * Адреса пакетов на несколько стран (Европа, Азия, мир…) строятся так же, по английскому названию.
+ * Группа из одной страны своей страницы не получает: её адрес — страница страны.
+ * Если адрес занят страной или другой группой, добавляем «-region», затем id. Порядок по id, поэтому адреса стабильны.
+ */
+export function buildGroupSlugMap(groupsEn: SeoGroup[], takenBySlugs: Iterable<string>): Map<number, string> {
+  const used = new Set<string>(takenBySlugs);
+  const map = new Map<number, string>();
+  for (const g of [...groupsEn].sort((a, b) => a.id - b.id)) {
+    if ((g.regions?.length ?? 0) < 2) continue;
+    const base = slugify(g.name);
+    if (!base) continue;
+    let slug = base;
+    if (used.has(slug)) slug = `${base}-region`;
+    if (used.has(slug)) slug = `${base}-${g.id}`;
+    used.add(slug);
+    map.set(g.id, slug);
+  }
+  return map;
+}
+
 /** Адрес со слешем на конце: именно так отдаёт каталог nginx (адрес без слеша перенаправляет на него), поэтому canonical, sitemap и ссылки совпадают. */
 export const countryPath = (lang: Lang, slug: string) => `/${lang}/esim-${slug}/`;
 

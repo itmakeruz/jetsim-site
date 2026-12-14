@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import Loader from "@/components/Loader";
 import { getImageUrl } from "@/config/imageUtils";
 import { useRegionSlugs } from "@/hooks/useRegionSlugs";
+import { useGroupSlugs } from "@/hooks/useGroupSlugs";
 import { useSeoMeta } from "@/hooks/useSeoMeta";
 import { getAllRegions, regionGroupsQuery } from "@/hooks/queries";
 import { SITE_ORIGIN } from "@/lib/siteOrigin";
@@ -24,6 +25,7 @@ export default function DestinationsPage({ lang }: { lang: Lang }) {
   }, [q]);
 
   const slugs = useRegionSlugs();
+  const groupSlugs = useGroupSlugs();
   const countries = useQuery({
     queryKey: ["dest-regions", i18n.language, term],
     queryFn: () => getAllRegions(term || null, 5000),
@@ -103,7 +105,7 @@ export default function DestinationsPage({ lang }: { lang: Lang }) {
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(groups.data ?? []).map((g) => (
               <li key={g.id}>
-                <Link to={`/tariffs/${g.id}`} className={card}>
+                <Link to={groupSlugs.data?.get(g.id) ? countryPath(lang, groupSlugs.data.get(g.id)!) : `/tariffs/${g.id}`} className={card}>
                   {g.image && <img src={getImageUrl(g.image)} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-full object-cover" />}
                   <span className="min-w-0 flex-1"><b className="block truncate text-[16px] text-[#0D141C]">{g.name}</b>{g.min_price ? <span className="text-[14px] text-[#4F7096]">{t.from} {money(lang, g.min_price)}</span> : null}</span>
                 </Link>

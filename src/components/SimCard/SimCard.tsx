@@ -2,6 +2,7 @@ import type { RegionGroup } from "../../types/api";
 import { ImagePreview } from "../ImgCards";
 import { Link } from "react-router-dom";
 import { useRegionSlugs } from "@/hooks/useRegionSlugs";
+import { useGroupSlugs } from "@/hooks/useGroupSlugs";
 import { countryPath } from "@/lib/seo";
 import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -15,9 +16,10 @@ const SimCard = ({ regionGroup, activeCategory }: SimCardProps) => {
   const { i18n } = useTranslation();
   const slugs = useRegionSlugs();
   // Группа из одной страны ведёт на страницу страны (/ru/esim-thailand/): её индексирует поиск.
-  // Региональные и глобальные пакеты (несколько стран) остаются на странице тарифов.
+  // Региональные и глобальные пакеты (несколько стран) ведут на свою страницу /ru/esim-europe/.
   const onlyRegion = regionGroup.regions?.length === 1 ? regionGroup.regions[0] : undefined;
-  const slug = onlyRegion ? slugs.data?.get(onlyRegion.id) : undefined;
+  const groupSlugs = useGroupSlugs();
+  const slug = onlyRegion ? slugs.data?.get(onlyRegion.id) : groupSlugs.data?.get(regionGroup.id);
   const toUrl = slug
     ? countryPath(i18n.language === "en" ? "en" : "ru", slug)
     : activeCategory

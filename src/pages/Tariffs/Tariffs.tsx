@@ -10,6 +10,7 @@ import { useTariffStore } from "@/store/tariffStore";
 import { useEffect } from "react";
 import Empty from "@/pages/Empty/Empty";
 import { useRegionSlugs } from "@/hooks/useRegionSlugs";
+import { useGroupSlugs } from "@/hooks/useGroupSlugs";
 import { useSeoMeta } from "@/hooks/useSeoMeta";
 import { countryPath } from "@/lib/seo";
 import { SITE_ORIGIN } from "@/lib/siteOrigin";
@@ -38,10 +39,17 @@ function Tariffs({ idOverride }: { idOverride?: string } = {}) {
   });
 
   // Старый адрес /tariffs/… не должен считаться дублем: если тарифы одной страны, canonical ведёт на её страницу (/ru/esim-…/)
+  // /tariffs/ids=<страна>: regions — сама страна. /tariffs/<группа>: regions — одна запись с id и именем самой группы, а страна видна только в тарифах.
   const slugs = useRegionSlugs();
-  const singleRegionId = !idOverride && data?.data?.regions?.length === 1 ? data.data.regions[0].id : undefined;
-  const countrySlug = singleRegionId !== undefined ? slugs.data?.get(singleRegionId) : undefined;
-  useSeoMeta(countrySlug ? { canonical: SITE_ORIGIN + countryPath(i18n.language === "en" ? "en" : "ru", countrySlug) } : null);
+  const groupSlugs = useGroupSlugs();
+  const allTariffs = [...(data?.data?.tariffs?.local ?? []), ...(data?.data?.tariffs?.regional ?? []), ...(data?.data?.tariffs?.global ?? [])];
+  const tariffRegions = new Set(allTariffs.flatMap((x) => (x.regions ?? []).map((r) => r.id)));
+  let seoSlug: string | undefined;
+  if (!idOverride && data) {
+    if (isRegionIds) seoSlug = data.data.regions?.length === 1 ? slugs.data?.get(data.data.regions[0].id) : undefined;
+    else seoSlug = groupSlugs.data?.get(Number(id)) ?? (tariffRegions.size === 1 ? slugs.data?.get([...tariffRegions][0]) : undefined);
+  }
+  useSeoMeta(seoSlug ? { canonical: SITE_ORIGIN + countryPath(i18n.language === "en" ? "en" : "ru", seoSlug) } : null);
 
   useEffect(() => {
     return () => {
