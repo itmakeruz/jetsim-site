@@ -6,6 +6,7 @@ export function pickerCopy(lang: Lang, name: string) {
     return {
       choose: `Choose a data plan for ${name}`,
       standard: "Standard",
+      validity: "Validity",
       unlimited: "Unlimited",
       unlimitedLabel: "∞ Unlimited",
       gb: "GB",
@@ -49,6 +50,7 @@ export function pickerCopy(lang: Lang, name: string) {
   return {
     choose: `Выберите пакет данных eSIM: ${name}`,
     standard: "Стандарт",
+    validity: "Срок действия",
     unlimited: "Безлимит",
     unlimitedLabel: "∞ Безлимит",
     gb: "ГБ",

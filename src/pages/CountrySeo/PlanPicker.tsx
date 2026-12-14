@@ -11,13 +11,25 @@ import type { pickerCopy } from "./copy";
 
 type Copy = ReturnType<typeof pickerCopy>;
 
+/** «1 день», «3 дня», «7 дней» / "1 day", "7 days" */
+const dayLabel = (lang: Lang, n: number) => {
+  if (lang === "en") return `${n} ${n === 1 ? "day" : "days"}`;
+  const m10 = n % 10, m100 = n % 100;
+  return `${n} ${m10 === 1 && m100 !== 11 ? "день" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? "дня" : "дней"}`;
+};
+
 const round = (n: number) => ((CURRENCY.code as string) === "USD" ? Math.round(n * 100) / 100 : Math.round(n));
 
 /** Выбор пакета: вкладки «Стандарт / Безлимит», карточки с выбором, количество eSIM и одна кнопка «Продолжить». */
 export default function PlanPicker({ tariffs, lang, copy }: { tariffs: Tariff[]; lang: Lang; copy: Copy }) {
   const { limited, unlimited } = useMemo(() => splitTariffs(tariffs), [tariffs]);
   const [tab, setTab] = useState<"standard" | "unlimited">(limited.length ? "standard" : "unlimited");
-  const list = tab === "standard" ? limited : unlimited;
+  const tabList = tab === "standard" ? limited : unlimited;
+  // Срок: пакетов много, поэтому сначала выбираем срок, ниже видны только пакеты с этим сроком
+  const dayOptions = useMemo(() => [...new Set(tabList.map((t) => t.validity_period))].sort((a, b) => a - b), [tabList]);
+  const [daysPicked, setDaysPicked] = useState<number | null>(null);
+  const days = daysPicked !== null && dayOptions.includes(daysPicked) ? daysPicked : [...tabList].sort((a, b) => a.price_sell - b.price_sell)[0]?.validity_period;
+  const list = useMemo(() => tabList.filter((t) => t.validity_period === days).sort((a, b) => a.quantity_internet - b.quantity_internet || a.price_sell - b.price_sell), [tabList, days]);
   const [pickedId, setPickedId] = useState<number | null>(null);
   const [qty, setQty] = useState(1);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -56,6 +68,27 @@ export default function PlanPicker({ tariffs, lang, copy }: { tariffs: Tariff[];
               {k === "standard" ? copy.standard : copy.unlimited}
             </button>
           ))}
+        </div>
+      )}
+
+      {dayOptions.length > 1 && (
+        <div className="mt-5">
+          <div className="text-[14px] font-semibold text-[#4F7096]">{copy.validity}</div>
+          {dayOptions.length <= 6 ? (
+            <div role="radiogroup" aria-label={copy.validity} className="mt-2 flex flex-wrap gap-2">
+              {dayOptions.map((d) => (
+                <button key={d} type="button" role="radio" aria-checked={d === days} onClick={() => setDaysPicked(d)}
+                  className={`rounded-full border-2 px-4 py-2 text-[15px] font-semibold transition-colors ${d === days ? "border-[#1978E5] bg-[#1978E5] text-white shadow-[0_8px_18px_-10px_rgba(25,120,229,0.9)]" : "border-[#E8EDF2] bg-white text-[#0D141C] hover:border-[#1978E5]/50"}`}>
+                  {dayLabel(lang, d)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <select value={days} onChange={(e) => setDaysPicked(Number(e.target.value))} aria-label={copy.validity}
+              className="mt-2 w-full rounded-[12px] border-2 border-[#E8EDF2] bg-white px-4 py-3 text-[16px] font-semibold text-[#0D141C] outline-none focus:border-[#1978E5] sm:w-[260px]">
+              {dayOptions.map((d) => <option key={d} value={d}>{dayLabel(lang, d)}</option>)}
+            </select>
+          )}
         </div>
       )}
 
