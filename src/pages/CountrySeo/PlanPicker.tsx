@@ -112,22 +112,22 @@ export default function PlanPicker({ tariffs, lang, copy }: { tariffs: Tariff[];
         })}
       </div>
 
-      <div className="mt-6 flex flex-col gap-4 border-t border-[#E8EDF2] pt-5 md:flex-row md:items-center md:justify-between">
-        <div>
-          <div className="text-[16px] font-semibold text-[#0D141C]">{copy.qtyTitle}</div>
+      <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#E8EDF2] pt-5">
+        <div className="min-w-0">
+          <div className="text-[16px] font-semibold leading-tight text-[#0D141C]">{copy.qtyTitle}</div>
           <div className="text-[13px] text-[#4F7096]">{copy.qtyHint}</div>
         </div>
-        <div className="inline-flex items-center gap-4 rounded-[12px] border border-[#E8EDF2] px-2 py-1">
+        <div className="inline-flex shrink-0 items-center gap-1 rounded-[12px] border border-[#E8EDF2] px-1.5 py-1 sm:gap-3 sm:px-2">
           <button type="button" aria-label="−" disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))} className="grid h-9 w-9 place-items-center rounded-lg text-[#1978E5] hover:bg-[#1978E5]/10 disabled:opacity-40"><Minus className="h-4 w-4" /></button>
-          <span className="min-w-8 text-center text-[17px] font-bold">{qty}</span>
+          <span className="min-w-7 text-center text-[17px] font-bold">{qty}</span>
           <button type="button" aria-label="+" disabled={qty >= 10} onClick={() => setQty((q) => Math.min(10, q + 1))} className="grid h-9 w-9 place-items-center rounded-lg text-[#1978E5] hover:bg-[#1978E5]/10 disabled:opacity-40"><Plus className="h-4 w-4" /></button>
         </div>
       </div>
 
       <button type="button" disabled={!selected || busy} onClick={() => setConfirmOpen(true)}
-        className="mt-5 flex w-full items-center justify-between gap-3 rounded-[12px] bg-[#112D6C] px-6 py-4 text-[18px] font-bold text-white transition-colors hover:bg-[#0d2457] disabled:opacity-50">
+        className="mt-5 flex w-full items-center justify-between gap-3 rounded-[12px] bg-[#112D6C] px-5 py-4 text-[17px] font-bold sm:px-6 sm:text-[18px] text-white transition-colors hover:bg-[#0d2457] disabled:opacity-50">
         <span>{copy.cont}</span>
-        <span>{copy.total}: {money(lang, total)}</span>
+        <span className="text-right leading-tight"><span className="block text-[12px] font-medium text-white/70 sm:inline sm:text-[inherit] sm:font-bold sm:text-white">{copy.total}:</span> <span className="whitespace-nowrap">{money(lang, total)}</span></span>
       </button>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#4F7096]">
         <Link to="/faq" className="underline hover:text-[#112D6C]">{copy.compat}</Link>
