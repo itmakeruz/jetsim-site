@@ -100,7 +100,7 @@ async function plansFor(id, lang) {
 
 async function groupPlansFor(id, lang) {
   try {
-    const t = (await get(`/region-group/plans/${id}`, lang)).data?.tariffs ?? {};
+    const t = (await get(`/region-group/plans/${id}?type=group`, lang)).data?.tariffs ?? {};
     return [...(t.local ?? []), ...(t.regional ?? []), ...(t.global ?? [])]
       .filter((x) => x.quantity_internet > 0)
       .map((x) => ({ gb: x.quantity_internet, days: x.validity_period, price: x.price_sell }))

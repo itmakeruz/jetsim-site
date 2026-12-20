@@ -54,8 +54,8 @@ function CountryPage() {
 
   // Тарифы страны (тот же ключ кэша, что у страницы /tariffs/ids=…) или пакета на несколько стран (как у /tariffs/<id>)
   const tariffs = useQuery({
-    queryKey: ["tariffs", isGroup ? String(region?.id) : `ids=${region?.id}`, null, i18n.language],
-    queryFn: () => (isGroup ? tariffsQuery(region!.id, null) : tariffsByRegionIdsQuery(String(region!.id))),
+    queryKey: ["tariffs", isGroup ? String(region?.id) : `ids=${region?.id}`, isGroup ? "group" : null, i18n.language],
+    queryFn: () => (isGroup ? tariffsQuery(region!.id, "group") : tariffsByRegionIdsQuery(String(region!.id))),
     enabled: Boolean(region),
   });
   const all = tariffs.data?.data?.tariffs;
